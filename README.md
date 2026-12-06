@@ -50,6 +50,23 @@ output: [QUICKSTART.md](QUICKSTART.md).
 - **The generated wiki markdown itself** — `wiki/papers/*.md` and `wiki/topics/*.md` are
   plain, human-readable files; no server required to read them at all.
 
+## Adding papers you download by hand
+
+`papertrail inbox --wanted wanted.json [--port 8020] [--ask-above 30]` serves a local page
+listing the papers a corpus still needs (the wanted list is written by the corpus's consumer;
+the format is in `src/papertrail/inbox.py`). You download each paper in your own browser and
+drop the file on its row. The inbox:
+
+- checks the file: it must be a PDF or EPUB, and its first pages must name the paper's DOI or
+  title (otherwise you can keep it anyway, and the manifest records that). An arXiv preprint
+  of a published paper is refused;
+- saves it as `<sources>/<doc_id>.<pdf|epub>` and records it in `<sources>/manifest.json`;
+- converts received papers only when you click, one at a time (`ingest-pdf` uses Datalab
+  credits; `ingest-epub` is local). It asks before converting more than `--ask-above`
+  papers, never creates a corpus and never replaces a paper already in it.
+
+It is a separate app and port from `papertrail serve`.
+
 ## Repo layout — a naming note
 
 This repo is `wasp12b_papers`; the installable package inside it is `papertrail`
