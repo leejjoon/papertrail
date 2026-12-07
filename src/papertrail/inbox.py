@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 MAX_BYTES = 200 * 1024 * 1024
+EPUB_HEAD_CHARS = 30_000
 # arXiv's margin stamp: "arXiv:2001.01234v2 [astro-ph.EP] 3 Jan 2020". The version, category
 # and date together keep reference-list entries ("arXiv:2001.01234") from matching.
 _ARXIV_STAMP = re.compile(r"arXiv:\s*\d{4}\.\d{4,5}v\d+\s*\[[\w.\-]+\]\s*\d{1,2}\s*[A-Z][a-z]{2}\s*\d{4}")
@@ -89,14 +90,16 @@ def first_pages_text(path: Path, kind: str) -> str:
             return out.stdout.decode("utf-8", "replace")
         except (subprocess.TimeoutExpired, OSError):
             return ""
+    # Only the opening text: further in, the reference list names other papers' titles,
+    # DOIs and arXiv ids. 30k characters keeps every own-DOI match in the test sample.
     parts = []
     with zipfile.ZipFile(path) as z:
         for name in z.namelist():
             if name.lower().endswith((".xhtml", ".html", ".htm")):
                 parts.append(re.sub(r"<[^>]+>", " ", z.read(name).decode("utf-8", "replace")))
-                if sum(map(len, parts)) > 200_000:
+                if sum(map(len, parts)) > EPUB_HEAD_CHARS:
                     break
-    return " ".join(parts)
+    return " ".join(parts)[:EPUB_HEAD_CHARS]
 
 
 def check_text(paper: Dict, text: str) -> Tuple[bool, str]:
@@ -109,7 +112,7 @@ def check_text(paper: Dict, text: str) -> Tuple[bool, str]:
         return False, "no text layer to check (a scan?): keep it only if it is this paper"
     flat = _norm(text)
     doi = _norm(paper.get("doi") or "")
-    title = _norm(paper.get("title") or "")[:50]
+    title = _norm(paper.get("title") or "")[:120]
     title_found = bool(title) and title in flat
     if paper.get("arxiv_only") or paper.get("published_on_arxiv"):
         arxiv_id = _norm((paper.get("doi") or "").split("arXiv.", 1)[-1]) if paper.get("arxiv_only") else ""
@@ -268,6 +271,40 @@ class Inbox:
         finally:
             if tmp.exists():
                 tmp.unlink()
+
+    def identify(self, path: Path) -> Dict:
+        """Which wanted paper is this file? Checks it against every paper still to receive.
+
+        Returns {"key": the one verified match or None, "verified": [keys], "probable": [keys
+        that matched only by title or need keep-anyway], "refused": {key: reason}, "error": str}."""
+        path = Path(path)
+        try:
+            head = path.read_bytes()[:8]
+        except OSError as e:
+            return {"key": None, "verified": [], "probable": [], "refused": {}, "error": str(e)}
+        kind = file_kind(head, path)
+        if kind is None:
+            return {"key": None, "verified": [], "probable": [], "refused": {},
+                    "error": "not a PDF or EPUB file"}
+        text = first_pages_text(path, kind)
+        verified, probable, refused = [], [], {}
+        for key, paper in self.papers.items():
+            if self.status(key) not in ("missing", "received"):
+                continue
+            try:
+                ok, note = check_text(paper, text)
+            except InboxError as e:
+                # only counts if the file looks like this paper at all
+                if _norm(paper.get("title") or "")[:120] in _norm(text):
+                    refused[key] = str(e)
+                continue
+            if ok:
+                verified.append(key)
+            elif note.startswith(("the title is on the first pages", "arXiv stamp and the DOI")):
+                probable.append(key)
+        return {"key": verified[0] if len(verified) == 1 else None, "verified": verified,
+                "probable": probable, "refused": refused, "error": "" if text.strip() else
+                "no text layer (a scan?): name the paper with --key and use --force"}
 
     # --- converting -----------------------------------------------------------------------
     def ingest_command(self, paper: Dict, path: Path) -> List[str]:

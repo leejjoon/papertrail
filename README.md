@@ -67,6 +67,20 @@ drop the file on its row. The inbox:
 
 It is a separate app and port from `papertrail serve`.
 
+From a terminal (e.g. over SSH, after copying the downloads to the server with `scp`), the
+same checks run as:
+
+```
+papertrail inbox list    --wanted W [--missing]      # what is still needed, with links
+papertrail inbox add     --wanted W ~/inbox/*        # each file matched to its paper by DOI
+papertrail inbox add     --wanted W --key KEY FILE --force   # one the check can't verify
+papertrail inbox convert --wanted W [--yes]          # asks above the threshold unless --yes
+```
+
+`add` saves a file automatically only when exactly one paper's DOI (or, for arXiv-only
+papers, arXiv id) is on its opening pages; a title-only match is suggested with the
+`--key ... --force` command to run.
+
 ## Repo layout — a naming note
 
 This repo is `wasp12b_papers`; the installable package inside it is `papertrail`

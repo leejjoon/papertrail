@@ -14,7 +14,7 @@ _SUBCOMMANDS = {
     "topic-pages": ("papertrail.pipeline.topic_pages", "Stage D: cross-paper topic pages"),
     "index": ("papertrail.pipeline.index", "Stage E: build kb.sqlite"),
     "serve": ("papertrail.web.serve", "run the browser reader"),
-    "inbox": ("papertrail.web.inbox_app", "page for handing hand-downloaded papers to a corpus"),
+    "inbox": ("papertrail.inbox_cli", "hand downloaded papers to a corpus (list, add, convert, serve)"),
     "mcp": ("papertrail.mcp.server", "run the MCP server (stdio, or HTTP via MCP_TRANSPORT)"),
 }
 

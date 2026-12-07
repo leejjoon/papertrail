@@ -9,6 +9,7 @@ import pytest
 
 from papertrail.inbox import Inbox, InboxError, NeedsConfirm
 
+SMITH_DOI_TEXT = "Telluric lines in the near infrared, doi:10.1051/0004-6361/201900001"
 needs_pdftotext = pytest.mark.skipif(shutil.which("pdftotext") is None, reason="needs poppler's pdftotext")
 
 
@@ -310,3 +311,13 @@ def test_default_runner_runs_in_the_corpus_folder(tmp_path, corpus):
         run.return_value = mock.Mock(returncode=0, stdout="ok", stderr="")
         Inbox(wanted).runner(["x"])
     assert run.call_args.kwargs["cwd"] == corpus
+
+
+def test_epub_reference_list_is_not_read(tmp_path, corpus):
+    # a paper that cites Smith2020 must not verify as Smith2020
+    box, _ = inbox_for(tmp_path, corpus)
+    filler = "Body text. " * 4000
+    epub = make_epub(tmp_path, f"Another paper. {filler} References: Smith 2020, {SMITH_DOI_TEXT}")
+    with pytest.raises(InboxError) as e:
+        box.receive("Smith2020", epub)
+    assert e.value.needs_force
