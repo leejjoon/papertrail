@@ -325,6 +325,10 @@ class _Walker:
             self.list_block(tag)
             return
 
+        if name == "dl" and self.e.in_references:
+            self.reference_dl(tag)
+            return
+
         if name == "div" and "inset" in cls:
             self.media_inset(tag)
             return
@@ -407,6 +411,26 @@ class _Walker:
         # block per item (a Marker ListGroup would be indexed as references).
         for li in items:
             self.text_block(li)
+
+    def reference_dl(self, tag: Tag):
+        """AAS (IOP) bibliography: <dl class="references"> whose <dt> holds only a
+        back-link arrow and whose <dd><cite> is the entry, ending in <br/> and
+        Crossref/ADS links. One <li> per <dd>; the links and that <br/> are dropped
+        (sections.parse_list_items splits entries on <br>)."""
+        lis = []
+        for dd in tag.find_all("dd", recursive=False):
+            frag = BeautifulSoup(dd.decode_contents(), "html.parser")
+            for a in frag.find_all("a", class_="reflink"):
+                a.decompose()
+            for br in frag.find_all("br"):
+                br.decompose()
+            for cite in frag.find_all("cite"):
+                cite.unwrap()
+            body = _inner(frag).strip()
+            if _has_text(body):
+                lis.append(f"<li>{body}</li>")
+        if lis:
+            self.e.emit("ListGroup", f"<ul>{''.join(lis)}</ul>", anchor=tag.get("id"))
 
     def footnotes(self, tag: Tag):
         for fn in tag.find_all("div", id=re.compile(r"^FN")):

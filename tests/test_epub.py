@@ -228,6 +228,43 @@ def test_generic_epub_without_publisher_conventions(tmp_path):
     assert count_nodes(tree)[1] == 2
 
 
+def test_aas_definition_list_references(tmp_path):
+    """AAS (IOP) EPUBs give the bibliography as <dl class="references">: a <dt>
+    holding only a back-link arrow, then a <dd><cite> entry ending in
+    <br/>Crossref/ADS links. Each <dd> is one reference; the arrows and links go."""
+    opf = """<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf"
+     xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0"><metadata>
+     <dc:title>An AAS paper</dc:title><dc:creator>A. Writer</dc:creator>
+     <dc:date>2019-01-01</dc:date></metadata>
+     <manifest><item id="m" href="xhtml/aj_1.xhtml" media-type="application/xhtml+xml"/></manifest>
+     <spine><itemref idref="m"/></spine></package>"""
+    main = """<html xmlns="http://www.w3.org/1999/xhtml"><body>
+     <section><h2 id="SCT1">1. Introduction</h2>
+     <p>As shown by Agol et al. (<a id="fnref-bib1" href="#bib1">2010</a>).</p>
+     <dl><dt>Term</dt><dd>A glossary entry, not a reference.</dd></dl></section>
+     <section><h2 id="SCT22">References</h2>
+     <dl class="references">
+     <dt><a class="refid" id="bib1">&#8593;</a></dt><dd><cite>Agol, E., Cowan, N. B., et al. 2010, <em>ApJ</em>, <strong>721</strong>, 1861<br/><a class="reflink" href="https://doi.org/10.1088/0004-637X/721/2/1861">Crossref</a> <a class="reflink" href="http://adsabs.harvard.edu/abs/2010ApJ...721.1861A">ADS</a></cite></dd>
+     <dt><a class="refid" id="bib2">&#8593;</a></dt><dd><cite>Bailey, J. 2014, <em>PASA</em>, <strong>31</strong>, e043</cite></dd>
+     </dl></section>
+     <section><h2 id="SCT23">Appendix</h2><p>More text.</p></section>
+     </body></html>"""
+    epub = write_epub(tmp_path / "aj.epub", {"OEBPS/content.opf": opf, "OEBPS/xhtml/aj_1.xhtml": main})
+
+    result = convert_epub(epub)
+    blocks = blocks_of(result)
+    groups = [b for b in blocks if b["block_type"] == "ListGroup"]
+    assert len(groups) == 1
+    assert groups[0]["html"] == (
+        "<ul><li>Agol, E., Cowan, N. B., et al. 2010, <em>ApJ</em>, <strong>721</strong>, 1861</li>"
+        "<li>Bailey, J. 2014, <em>PASA</em>, <strong>31</strong>, e043</li></ul>")
+    texts = " ".join(b["html"] for b in blocks if b["block_type"] == "Text")
+    assert "A glossary entry, not a reference." in texts      # a body <dl> stays prose
+    assert "More text." in texts
+    assert "↑" not in texts and "Crossref" not in texts
+    assert count_nodes(build_tree(result["json"], "aj", None))[1] == 2
+
+
 def test_non_epub_is_rejected(tmp_path):
     bogus = tmp_path / "x.epub"
     bogus.write_bytes(b"%PDF-1.7")
