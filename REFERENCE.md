@@ -39,6 +39,7 @@ it up below, and calls `module.main(sys.argv[2:])`.
 | `mcp` | `papertrail.mcp.server` | run the MCP server |
 | `ingest-pdf` | `papertrail.pipeline.ingest_pdf` | convert one PDF with Datalab, build sections, and refresh the index |
 | `ingest-epub` | `papertrail.pipeline.ingest_epub` | convert one EPUB locally, build sections, and refresh the index |
+| `ingest-json` | `papertrail.pipeline.ingest_json` | ingest an existing Datalab/Marker JSON (no Datalab call), build sections, and refresh the index |
 | `serve` | `papertrail.web.serve` | run the browser reader for an explicit corpus |
 
 An unknown or missing subcommand prints `usage: papertrail <command> [args...]` plus this
@@ -60,6 +61,16 @@ figure/table captions are folded into the figure/table node (`caption`) rather t
 emitted as separate `caption` nodes; and publishers that ship equations only as
 images (EDP Sciences / A&A) give `equation` nodes with an `image_asset` and text
 `[equation (N)]`, while inline equation images become the text `[equation]`.
+
+`ingest-json FILE --corpus PATH --doc-id ID --fulltext-source SOURCE` takes a PDF
+conversion someone already has, so it costs no Datalab credits. It accepts a Datalab API
+response (the object `ingest-pdf` stores, with the document under `"json"`, as an object
+or a string) or Marker's local `--output_format json` output (a bare `Document` tree);
+either way the document's children must be `Page` blocks, and any other JSON is refused.
+`--doc-id` and `--fulltext-source` are required, because a JSON file names neither its
+paper nor what it was converted from. The JSON is stored in the `<marker_dir>/<doc_id>.json`
+slot, so the result is the same as `ingest-pdf` on the PDF it came from. Other flags are
+those of `ingest-epub`; the title defaults to the first section heading.
 
 **`run-all`/`lint`/`doctor` do not exist.** The web app may be launched via
 `papertrail serve --corpus PATH` or directly via
