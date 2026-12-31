@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Papertrail · Workspace study</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#152f30;--dim:#566b6b;--edge:#d7dfdb;--accent:#00685c;--wash:#e0f1e9;--paper:#fffefa}
+body{margin:0;font:15px/1.55 system-ui,sans-serif;color:var(--ink);background:#f0f3ef}
+button,select,input{font:inherit;color:inherit;max-width:100%}
+button,select{cursor:pointer}
+button{border:none;background:none;text-align:left;padding:9px;border-radius:6px}
+button:hover{background:var(--wash)}
+:focus-visible{outline:3px solid #ad580f;outline-offset:2px}
+header,nav,.hint{display:flex;align-items:center;gap:12px;padding:12px clamp(14px,3vw,48px)}
+header{color:white;background:var(--ink);flex-wrap:wrap}
+strong.brand{font:600 23px Georgia,serif;letter-spacing:-.6px}
+.brand i{color:#8bdfbf;margin-right:8px}
+header label{margin-left:auto;font-size:13px}
+select{background:#234747;border:1px solid #83a8a3;border-radius:6px;padding:7px 10px;font-weight:600}
+.hint{color:var(--dim);font-size:14px;flex-wrap:wrap;gap:5px 14px}
+.hint span,small{color:var(--accent);font:bold 11px/1.5 system-ui;letter-spacing:.12em;text-transform:uppercase}
+nav{display:none}
+main{display:grid;grid-auto-flow:column;gap:1px;background:var(--edge);border-block:1px solid var(--edge);min-height:calc(100dvh - 112px)}
+aside,article{background:#f8faf7;padding:clamp(16px,2vw,32px);min-width:0;overflow-wrap:anywhere}
+article{background:var(--paper);padding:clamp(22px,4vw,72px)}
+article>div{max-width:65ch;margin:auto}
+h1{font:500 clamp(30px,3vw,46px)/1.1 Georgia,serif;letter-spacing:-.025em;margin:12px 0 18px}
+h2{font-size:18px;line-height:1.3;margin:8px 0 18px}
+h3{font:600 22px Georgia,serif;margin:28px 0 8px}
+article p{font:19px/1.68 Georgia,serif;margin:0 -10px 10px;padding:8px 10px;border-left:3px solid transparent}
+article p:focus{outline:none}
+article p.target{background:#fff0c5;border-color:#aa6300}
+.meta{font-size:13px;color:var(--dim);border-bottom:1px solid var(--edge);padding-bottom:18px}
+aside button{display:block;width:100%;margin:5px 0;font-size:14px}
+button[aria-pressed=true]{background:var(--wash);color:#005448;font-weight:650}
+input{width:100%;border-radius:6px;background:white;border:1px solid #abc1b8;padding:9px 12px;font-size:14px;margin:0 0 12px}
+.card{border-top:1px solid var(--edge);padding:16px 0}
+.card p{margin:8px 0}
+.card button{display:inline-block;width:auto;margin:0;padding:2px 6px;background:#d9ece4;color:#005448;font-weight:650}
+.card button[aria-pressed=true]{background:var(--accent);color:white}
+aside .source{display:block;color:var(--dim);font-size:13px;margin-top:10px}
+#back{color:var(--accent);margin:0 0 16px;padding:5px 0;text-decoration:underline;font-size:14px}
+@media(max-width:960px){
+ main{display:block;min-height:0}aside,article{min-height:70dvh;padding:24px}
+ nav{display:flex;gap:4px;flex-wrap:wrap;padding-block:0 12px}nav button{font-size:14px;background:white;flex:auto;text-align:center}
+ header{gap:4px 12px}header label{font-size:0}select{font-size:14px}
+}
+</style>
+<header><strong class="brand"><i>❧</i>Papertrail</strong>
+<label>Workspace &nbsp;<select id="mode" aria-label="Workspace">
+<option value="research">Research</option><option value="reading">Reader</option><option value="review">Verify citations</option>
+</select></label></header>
+<div class="hint"><span>Design study</span><div id="help"></div></div>
+<nav aria-label="Panels"></nav>
+<main></main>
+<script>
+'use strict';
+// Standalone illustration with fictional field notes. No services or external resources.
+const docs=[
+ {title:'The estuary at dawn',meta:'Field journal · 19 April',sections:[
+ ['First light','The water was nearly still at sunrise. A line of reeds marked the western edge of the inlet. From the footbridge we could see both the mudflat and the shallow channel beyond it.'],
+ ['Bird count','We counted 42 avocets on the exposed mudflat at 06:10. Most fed along the waterline in groups of three or four.'],
+ ['Departure','At 06:40 a small boat passed the mouth of the inlet. The birds lifted together and settled farther inland.']]},
+ {title:'Tide station log',meta:'Station 04 · 19 April',sections:[
+ ['Equipment','The gauge was fixed to the upstream face of the old pier. We checked the reference mark against the survey record before the first reading.'],
+ ['Low water','The gauge reached its minimum at 05:55. Water levels rose by three centimetres over the next fifteen minutes.'],
+ ['Weather','There was no rain during the observation period. Winds remained light until just after 07:00.']]}
+];
+const results=[
+ {question:'How many birds were there?',text:'The observers counted 42 avocets at 06:10.',doc:0,node:1},
+ {question:'When was low tide?',text:'The station recorded low water at 05:55, fifteen minutes before the bird count.',doc:1,node:1}
+];
+const profiles={
+ research:{panels:['library','reader','discussion'],columns:'minmax(210px,21%) 1fr minmax(270px,27%)',hint:'Browse the fictional field notes or follow a citation in the saved discussion.'},
+ reading:{panels:['outline','reader'],columns:'minmax(220px,23%) 1fr',hint:'Read the selected document with just its contents. Change workspaces to keep reading the same passage.'},
+ review:{panels:['discussion','reader'],columns:'minmax(310px,35%) 1fr',hint:'Try each [1]. Each answer has its own source. Use Back to return to the previous view.'}
+};
+const names={library:'Library',reader:'Document',outline:'Contents',discussion:'Evidence'};
+const main=document.querySelector('main'),nav=document.querySelector('nav'),mode=document.querySelector('#mode');
+const compact=matchMedia('(max-width:960px)');
+let state={profile:'research',panel:'reader',doc:0,node:null,query:''};
+let origin=null;
+function el(tag,text,cls){
+ const e=document.createElement(tag);
+ if(text!==undefined)e.textContent=text;
+ if(cls)e.className=cls;
+ return e;
+}
+function action(text,handler,active){
+ const b=el('button',text);
+ if(active!==undefined)b.setAttribute('aria-pressed',String(active));
+ b.onclick=handler;
+ return b;
+}
+function navigate(doc,node,from){
+ origin={...state,from};
+ state={...state,doc,node,panel:'reader'};
+ render();
+ const target=main.querySelector('.target')||main.querySelector('h1');
+ target.focus({preventScroll:true});
+ target.scrollIntoView({block:'nearest'});
+}
+function library(){
+ const box=el('aside'),input=el('input'),list=el('div');
+ box.append(el('small','Collection'),el('h2','Estuary notes'),input,list);
+ input.type='search';input.placeholder='Filter titles';input.setAttribute('aria-label','Filter titles');input.value=state.query;
+ function filter(){
+  state.query=input.value;list.replaceChildren();
+  docs.forEach((d,i)=>{
+   if(!d.title.toLowerCase().includes(state.query.trim().toLowerCase()))return;
+   const b=action(d.title,()=>navigate(i,null,'doc'+i),state.doc===i);
+   b.id='doc'+i;list.append(b);
+  });
+  if(!list.children.length)list.textContent='No matching titles.';
+ }
+ input.oninput=filter;filter();return box;
+}
+function outline(){
+ const box=el('aside');box.append(el('small','Contents'),el('h2',docs[state.doc].title));
+ docs[state.doc].sections.forEach(([title],i)=>{
+  const b=action(title,()=>navigate(state.doc,i,'heading'+i),state.node===i);
+  b.id='heading'+i;box.append(b);
+ });
+ return box;
+}
+function reader(){
+ const d=docs[state.doc],page=el('article'),body=el('div'),title=el('h1',d.title);
+ title.tabIndex=-1;
+ if(origin){
+  const back=action('← Back to '+names[origin.panel],()=>{
+   const {from,...saved}=origin;
+   state=saved;origin=null;render();document.getElementById(from)?.focus();
+  });
+  back.id='back';body.append(back,el('br'));
+ }
+ body.append(el('small','Estuary notes'),title,el('div',d.meta,'meta'));
+ d.sections.forEach(([label,text],i)=>{
+  const node=el('p',text,state.node===i?'target':'');node.tabIndex=-1;
+  body.append(el('h3',label),node);
+ });
+ page.append(body);return page;
+}
+function discussion(){
+ const box=el('aside');box.append(el('small','Saved answers'),el('h2','Morning survey'));
+ results.forEach((r,i)=>{
+  const card=el('div',undefined,'card'),text=el('p',r.text+' '),d=docs[r.doc];
+  const chip=action('[1]',()=>navigate(r.doc,r.node,'cite'+i),state.doc===r.doc&&state.node===r.node);
+  chip.setAttribute('aria-label','Read source for '+r.question+' '+d.title);chip.id='cite'+i;
+  text.append(chip);card.append(el('strong',r.question),text,el('span',d.title+' · '+d.sections[r.node][0],'source'));box.append(card);
+ });
+ return box;
+}
+const panels={library,outline,reader,discussion};
+function render(){
+ const current=profiles[state.profile];
+ mode.value=state.profile;
+ document.querySelector('#help').textContent=current.hint;
+ nav.replaceChildren();main.replaceChildren();main.style.gridTemplateColumns=current.columns;
+ for(const key of current.panels){
+  const b=action(names[key],()=>{state.panel=key;render();nav.querySelector('[aria-pressed=true]').focus()},state.panel===key);
+  nav.append(b);
+  if(!compact.matches||key===state.panel){
+   const host=panels[key]();host.setAttribute('aria-label',names[key]);
+   host.addEventListener('focusin',()=>{state.panel=key});
+   main.append(host);
+  }
+ }
+}
+mode.onchange=()=>{state.profile=mode.value;state.panel=state.profile==='review'?'discussion':'reader';origin=null;render()};
+compact.onchange=render;render();
+</script>
+</html>

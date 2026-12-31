@@ -33,7 +33,7 @@ src/papertrail/
     agent_chat.py     AgentChatService — MCP tool loop, grounding, SSE, persistence
     asgi.py            module-level `app = create_app(...)`, the one sanctioned exception
                        to "nothing at import time" (see §2)
-    static/index.html  packaged single-file SPA
+    static/            packaged browser modules, HTML shell and CSS (no build step)
   mcp/            imports core + leaf modules; never pipeline/ or web/
     server.py        build_server(settings) factory — all 9 tools, closures
   cli.py          bare dispatch table, `papertrail <command>` -> module.main(argv)
@@ -176,8 +176,22 @@ passes the raw payload straight to `validate_and_enrich()` ⟶ the validator res
 enriches the citation with `reference_label`/`external_links`/`section_title` ⟶ the SPA's
 chip-injection code (a `TreeWalker` over the rendered HTML, skipping `CODE`/`PRE`/`A`/
 `BUTTON` so literal `[1]` in code/links survives) turns `[n]` text into a clickable
-element ⟶ clicking it calls `GET /api/documents/{doc_id}/sections/{node_id}` to fetch and
-scroll to the exact node.
+element ⟶ clicking it opens the document through the same action as a search hit.
+The reader locates the exact `data-node-id` in the document HTML and scrolls its own viewport.
+
+**Browser composition.** In `src/papertrail/web/static/`, `layout.js` defines ordered
+panel groups around a single reader. `app.js` owns the route, selection and history.
+To reuse a panel, put its ID in the desired group in a profile. To introduce a new
+panel, add its label in `names` and register its factory in `app.js`. Factories receive
+a dedicated host and explicit actions. The shell mounts each on first use and keeps
+its state for the page lifetime. A hidden panel may still finish a pending request.
+Keep requests tied to their initiating resource and avoid querying sibling panels.
+`api.js` handles relative URLs, document caching and streaming. `results.js` renders
+both answer sources and scopes citation IDs to a single result.
+`manuscript.js` binds [local draft citations](docs/manuscript.md) by occurrence ID.
+It uses `preview` to keep the selected claim in view and `openSource` for an
+explicit jump with a return point. The existing section endpoint supplies the
+current text for each quote.
 
 **A chat request.** `POST /api/chat` picks one of the services built at startup by
 `create_agent_chat_service()` (`web/agent_chat.py`, one per `AGENT_BACKENDS` entry) from
@@ -200,6 +214,18 @@ that attempt. One correction attempt is allowed; then `validate_and_enrich(stric
 runs in trusted backend code and only a clean result is persisted.
 
 ## 6. Testing
+
+For browser regressions, use a disposable indexed corpus and headless Chromium.
+The suite starts its own server under a path prefix. If Chromium is installed
+already, set `CHROMIUM_BIN` to its executable and skip the browser download.
+
+```bash
+pip install -e '.[browser]'
+python -m playwright install chromium
+PAPERTRAIL_BROWSER=1 python -m pytest tests/test_workspaces.py
+```
+
+For the regular Python suite, run the following commands.
 
 ```bash
 pip install -e '.[dev]'
@@ -261,7 +287,7 @@ oversights:
   dependency — it arrives transitively and reliably via `openai` (a core dependency), so
   this has never actually failed, but it's technically an implicit guarantee rather than
   a declared one.
-- **Packaged non-Python data** (`prompts/*.txt`, `web/static/index.html`) ship via
+- **Packaged non-Python data** (`prompts/*.txt`, `web/static/*`) ship via
   hatchling's default "include everything under `packages`" behavior — there's no
   explicit `force-include`/`artifacts` pin. If anyone adds a build-time exclude rule or
   switches build backends, these can silently stop shipping with no error until someone

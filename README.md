@@ -41,6 +41,12 @@ output: [QUICKSTART.md](QUICKSTART.md).
 
 ## Three ways to read a corpus, once built
 
+The browser has three [workspaces](USERS_GUIDE.md#9-serving-the-web-app). Use **Research**
+to search and ask questions, **Reader** for focused reading, or **Verify citations**
+to follow a saved answer back to the source or [review a manuscript](USERS_GUIDE.md#review-a-manuscript).
+Set `ui: {preset: reader}` in
+`corpus.yaml` to start in Reader. Existing collections default to Research.
+
 - **A web app with agentic chat** (`papertrail serve`) — browse the doc tree, search,
   and ask either a LangGraph- or Codex-backed agent that reads the corpus through MCP
   before returning inline-cited answers.
