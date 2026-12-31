@@ -279,6 +279,9 @@ facets, `plain` style, no external links). Validation: `src/papertrail/taxonomy.
 | `citation_example.good` | `prompts.base_vars` → `$citation_example_good` | `""` |
 
 `name`/`title`/`description`/`glyph` are served by `GET /api/corpus` for SPA branding.
+The top-level `ui.preset` selects the initial [workspace](USERS_GUIDE.md#9-serving-the-web-app).
+Use `research` (default and fallback), `reader` or `verify`. An explicit URL mode
+takes precedence. A link containing just `#answer=<id>` opens Verify citations.
 `subject`/`citation_example` are interpolated into every LLM system prompt (§ prompts,
 in USERS_GUIDE.md).
 
@@ -491,7 +494,7 @@ Source: `src/papertrail/web/app.py` (`create_app`). All routes are defined insid
 | Method | Path | Request | Response |
 |---|---|---|---|
 | GET | `/api/health` | — | `{status: "ok", corpus: <name>, doc_count: int, agent: {backend, status, model, auth}, default_backend, agent_backends: {<id>: {label, installed, backend, status, model, auth}}}`; `agent` is the default backend's health, `agent_backends` lists every selectable backend; status is `not_checked`, `ready`, `unavailable`, or `error` |
-| GET | `/api/corpus` | — | `{name, title, description, glyph, facets: {<facet>: {label, values, multi}}, navigation: {tree_facet, table_columns}}` |
+| GET | `/api/corpus` | — | `{name, title, description, glyph, ui: {preset}, facets: {<facet>: {label, values, multi}}, navigation: {tree_facet, table_columns}}` |
 | POST | `/api/reload` | — | `{status: "ok", doc_count: int}` — drops registry caches and re-reads `kb.sqlite`/`corpus.yaml`; no process restart needed after a pipeline run |
 | GET | `/api/documents` | — | the left-nav doc tree, grouped by `navigation.tree_facet` |
 | GET | `/api/documents/{doc_id}` | — | `{doc_id, doc_name, label, has_fulltext, tree, html, reference_label, journal, external_links: [{label,url}]}`. If `has_fulltext` is false: `tree: []`, `html: ""`. 404 `{"detail": "unknown doc_id: X"}` |
@@ -504,10 +507,11 @@ Source: `src/papertrail/web/app.py` (`create_app`). All routes are defined insid
 | PATCH | `/api/conversations/{id}` | `{name}` | `{status: "ok"}` |
 | DELETE | `/api/conversations/{id}` | — | `{status: "ok"}` |
 | POST | `/api/chat` | `{conversation_id, question}` | **SSE stream** (`text/event-stream`); 400 if either field is missing. Grammar below. |
-| POST | `/api/answers` | an answer payload + optional `title`; query `?strict=false` (default) | 200 `{id, url: "/#answer=<id>", **enriched}`; 400 on invalid JSON/`ValueError`; **422** `{detail: "invalid citations", offending: [...]}` on unresolved citations in strict mode |
+| POST | `/api/answers` | an answer payload + optional `title`; query `?strict=false` (default) | 200 `{id, url: "<root_path>/#answer=<id>", **enriched}`; 400 on invalid JSON/`ValueError`; **422** `{detail: "invalid citations", offending: [...]}` on unresolved citations in strict mode |
 | GET | `/api/answers/{id}` | — | the stored answer; 404 `{"detail": "unknown answer id: X"}` |
 | GET | `/api/answers` | `kind` (optional) | list, optionally filtered |
 | GET | `/` | — | the packaged SPA (`index.html`, read once at factory time) |
+| GET | `/ui/{file}` | — | packaged CSS and JavaScript modules |
 | — | `/assets` | — | `StaticFiles` mount, **only if `settings.assets_dir.is_dir()` at factory time** — a dir created after startup needs a process restart |
 
 `root_path` (constructor arg to `create_app`, from `ROOT_PATH` in `web/asgi.py`) is

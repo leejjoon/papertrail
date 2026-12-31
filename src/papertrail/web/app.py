@@ -18,6 +18,7 @@ import json
 import logging
 from importlib import resources
 
+import nh3
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -32,6 +33,21 @@ from .agent_chat import AGENT_BACKENDS, backend_installed, create_agent_chat_ser
 
 logging.basicConfig(level=logging.INFO)
 
+# Preserve the renderer's source targets (including separate caption nodes)
+# while filtering HTML originating in imported Markdown and tables.
+_document_html = nh3.Cleaner(
+    tags=nh3.ALLOWED_TAGS | {"section", "tfoot"},
+    attributes={
+        **nh3.ALLOWED_ATTRIBUTES,
+        "a": {"href", "id"},
+        "section": {"class", "data-node-id"},
+        "figcaption": {"class", "data-node-id"},
+        "div": {"class"},
+        "span": {"class"},
+    },
+    url_schemes={"http", "https"},
+)
+
 
 def create_app(settings: Settings | None = None, root_path: str = "") -> FastAPI:
     """`root_path` (papertrail migration Step 10): if this app is mounted
@@ -41,6 +57,7 @@ def create_app(settings: Settings | None = None, root_path: str = "") -> FastAPI
     the old bare "assets" relative path that only ever worked because the
     SPA happened to always be served at "/"."""
     settings = settings or load_settings()
+    root_path = root_path.rstrip("/")
     registry = CorpusRegistry(settings, asset_prefix=f"{root_path}/assets")
     store = Store(settings)
     # One lazy service per backend (constructors import no optional SDK); the
@@ -81,7 +98,12 @@ def create_app(settings: Settings | None = None, root_path: str = "") -> FastAPI
         already structured for this)."""
         tax = settings.corpus.taxonomy
         nav = settings.corpus.navigation
+        ui = settings.corpus.raw.get("ui") or {}
+        preset = ui.get("preset") if isinstance(ui, dict) else None
+        if preset not in ("research", "reader", "verify"):
+            preset = "research"
         return {
+            "ui": {"preset": preset},
             "name": settings.corpus.name, "title": settings.corpus.title,
             "description": settings.corpus.description, "glyph": settings.corpus.glyph,
             "facets": {name: {"label": spec.label, "values": spec.values, "multi": spec.multi}
@@ -116,7 +138,7 @@ def create_app(settings: Settings | None = None, root_path: str = "") -> FastAPI
                     "has_fulltext": False, "tree": [], "html": "", **header}
         return {"doc_id": doc.doc_id, "doc_name": doc.doc_name, "label": doc.label,
                 "has_fulltext": True, "tree": build_toc_outline(doc.tree["structure"]),
-                "html": doc.html, **header}
+                "html": _document_html.clean(doc.html), **header}
 
     @app.get("/api/documents/{doc_id}/sections/{node_id}")
     def section(doc_id: str, node_id: str):
@@ -205,7 +227,7 @@ def create_app(settings: Settings | None = None, root_path: str = "") -> FastAPI
     async def create_answer(request: Request, strict: bool = Query(default=False)):
         try:
             payload = await request.json()
-        except Exception:
+        except (json.JSONDecodeError, UnicodeDecodeError):
             raise HTTPException(status_code=400, detail="invalid JSON body")
         title = payload.pop("title", None) if isinstance(payload, dict) else None
         try:
@@ -216,7 +238,7 @@ def create_app(settings: Settings | None = None, root_path: str = "") -> FastAPI
             return JSONResponse(status_code=422,
                                 content={"detail": "invalid citations", "offending": exc.offending})
         answer_id = store.create_answer("agent_adhoc", enriched, title=title)
-        return {"id": answer_id, "url": f"/#answer={answer_id}", **enriched}
+        return {"id": answer_id, "url": f"{root_path}/#answer={answer_id}", **enriched}
 
     @app.get("/api/answers/{answer_id}")
     def get_answer(answer_id: str):
@@ -232,7 +254,9 @@ def create_app(settings: Settings | None = None, root_path: str = "") -> FastAPI
     # Packaged with the app (papertrail migration Step 10) — read once at
     # factory time, not per-request; there's no build step to re-run, so
     # this only changes when the package itself is upgraded.
-    _index_html = resources.files("papertrail.web").joinpath("static", "index.html").read_text(encoding="utf-8")
+    static = resources.files("papertrail.web").joinpath("static")
+    _index_html = static.joinpath("index.html").read_text(encoding="utf-8")
+    app.mount("/ui", StaticFiles(directory=str(static)), name="ui")
 
     @app.get("/")
     def index():

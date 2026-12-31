@@ -1,0 +1,30 @@
+{
+  "format": "papertrail.manuscript.v1",
+  "title": "Typography in sample documents",
+  "blocks": [
+    ["The sample combines bold and italic type ", {"claim_id": "a"}, "."],
+    ["The sample also includes a footnote ", {"claim_id": "b"}, "."]
+  ],
+  "citations": [
+    {
+      "claim_id": "a",
+      "key": "Sample",
+      "doc_id": "simple",
+      "verdict": "supported",
+      "explanation": "The opening paragraph uses both styles in the same sentence.",
+      "evidence": [
+        {"node_id": "0002", "quote": "This is bold and italic text", "page": 1}
+      ]
+    },
+    {
+      "claim_id": "b",
+      "key": "Sample",
+      "doc_id": "simple",
+      "verdict": "supported",
+      "explanation": "The note identifies itself as a footnote.",
+      "evidence": [
+        {"node_id": "0006", "quote": "This is a footnote."}
+      ]
+    }
+  ]
+}

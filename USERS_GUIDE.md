@@ -270,7 +270,60 @@ papertrail serve --corpus /path/to/corpus --port 8000
 Deployment tools may instead launch `uvicorn papertrail.web.asgi:app`; that module-level
 entry point resolves the corpus through `PAPERTRAIL_CORPUS`/`KB_DIR`/upward-search (§3).
 
-Set `ROOT_PATH=/some-prefix` if deploying behind a reverse proxy at a path prefix — it's
+Use the workspace buttons at the top of the page to change how you read a collection.
+
+- **Research** opens the library, document and chat together on wide screens. Switch
+  between Library and Contents, or between Chat and Answers. The first question
+  starts a conversation automatically. Use **+ New** to name another one.
+- **Reader** opens the document with its contents. Hide the sidebar for more room.
+  Library and search remain available without loading chat or requesting agent status.
+- **Verify citations** pairs saved answers with their sources. Select a numbered
+  citation or a reference to highlight its passage. Use Back to return to the claim.
+  Existing `#answer=<id>` links open here directly. The **Manuscript** tab
+  supports [reviewing a draft](#review-a-manuscript) against the same corpus.
+
+On narrow screens, pick a panel from the row below the workspace buttons. On wide
+screens drag a divider or focus it and use the arrow keys. Double-click or press
+Home to reset its width. Copy the URL after selecting a passage to share the same
+location with another reader who can access this corpus.
+
+The default is Research. To change it, add a top-level entry to `corpus.yaml` and
+restart the server. Supported values are `research`, `reader` and `verify`.
+
+```yaml
+ui:
+  preset: reader
+```
+
+Presets control presentation only. They do not restrict access to API endpoints.
+
+#### Review a manuscript
+
+1. In Astro Paper Orchestra, use the same corpus as the Papertrail server for
+   `citecheck`. With a saved check, run
+   `python run_steps.py review-draft --workdir work/paper1 --papertrail`.
+   This offline step writes `<draft>_papertrail.json` beside the TeX draft.
+2. Open **Verify citations → Manuscript → Open manuscript** and choose that file.
+   Select **Read draft** for more space. Click a citation or use **Previous**
+   and **Next** to see the generator's assessment of that particular claim.
+   The draft view supports basic TeX formatting. Complex commands can appear as source.
+3. Compare each quote with its surrounding context. On wide screens the first
+   matching passage opens alongside the draft. Open any passage to highlight it,
+   then use **Back to Manuscript**. A quote match establishes that the text is
+   present. You decide whether it supports the claim. Inspect any warnings about
+   changed text, missing sources or numbers in the claim.
+4. Choose **Your assessment** and optionally add a note. **Save review** downloads
+   the manuscript with your decisions. Reopen it with **Open manuscript** to resume.
+   Save before reloading or leaving. The file stays in the browser until you
+   download it. Papertrail requests document and passage IDs from the server.
+   Sharing the URL shares the source location only.
+
+Other generators can use the [manuscript format](docs/manuscript.md).
+
+#### Reverse proxies
+
+Set `ROOT_PATH=/some-prefix` for ASGI or pass `--root-path /some-prefix` to
+`papertrail serve` if deploying behind a reverse proxy at a path prefix. It is
 threaded explicitly into every rendered `<img src="...">` URL, which uvicorn's own
 `--root-path` flag does not fix (that only corrects routing/OpenAPI, not URLs already
 baked into rendered HTML).
@@ -289,10 +342,10 @@ login`), or Claude (your Claude Code login, `claude auth login`). The server's
 and the choice is remembered in the browser. Every backend goes through the same
 read-before-cite validation, so answers from any of them carry the same guarantees.
 
-The agent pill in the header reports the selected chat backend and its last observed
-state. Click it for the configured model, authentication type, corpus, and document
+The status below the chat controls reports the selected backend and its last observed
+state. Expand it for the configured model, authentication type, corpus, and document
 count. `Not checked` immediately after startup is expected: Papertrail does not initiate
-an OAuth flow or model request merely to render the page. The pill refreshes after each
+an OAuth flow or model request merely to render the page. The visible status refreshes after each
 chat request.
 
 ## 10. Running the MCP server
